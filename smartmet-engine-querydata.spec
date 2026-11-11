@@ -98,6 +98,9 @@ rm -rf $RPM_BUILD_ROOT
 %files -n %{SPECNAME}
 %defattr(0755,root,root,0775)
 %{_datadir}/smartmet/engines/%{DIRNAME}.so
+%defattr(0644,root,root,0755)
+%dir %{_datadir}/smartmet/config-schema
+%{_datadir}/smartmet/config-schema/engines.querydata.json
 
 %files -n %{SPECNAME}-devel
 %defattr(0664,root,root,0775)
@@ -108,6 +111,10 @@ rm -rf $RPM_BUILD_ROOT
 - Include cleanup: headers include what they use and prefer forward declarations,
   unnecessary includes removed. No functional changes, but code using these headers may
   need to add includes it used to get indirectly
+
+* Wed Nov 11 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.11.11-1.fmi
+- Added a schema of the engine's configuration settings, installed as
+  config-schema/engines.querydata.json
 
 * Fri Nov 6 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.11.6-1.fmi
 - Include the headers used directly instead of relying on transitive includes
