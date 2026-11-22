@@ -38,10 +38,11 @@ class RadarCatalog
     RadarFrameInfo info;
   };
 
-  // Refresh a producer's catalog from its current file set. Reads header-only
-  // metadata for files not already catalogued (or whose mtime changed) and drops
-  // entries whose file is gone. A file that fails to parse is skipped. Cheap: no
-  // pixel decode. Returns the number of frames now catalogued for the producer.
+  // Add the new and modified files of a producer to its catalog. Reads header-only
+  // metadata for files not already catalogued (or whose mtime changed), keeps the frames
+  // catalogued earlier and drops those whose file is gone. A file that fails to parse is
+  // skipped. Cheap: no pixel decode. Returns the number of frames now catalogued for the
+  // producer.
   std::size_t update(const std::string& producer, const std::vector<std::filesystem::path>& files);
 
   // All frames of a producer, sorted by valid time (empty if unknown).

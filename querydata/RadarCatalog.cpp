@@ -71,6 +71,17 @@ std::size_t RadarCatalog::update(const std::string& producer, const std::vector<
     }
   }
 
+  // The given files are the new and modified ones only. Keep the frames catalogued earlier
+  // as long as their files exist.
+  for (const auto& e : existing)
+  {
+    if (std::find(files.begin(), files.end(), e.path) != files.end())
+      continue;  // handled above
+    std::error_code ec;
+    if (fs::exists(e.path, ec))
+      fresh.push_back(e);
+  }
+
   std::sort(fresh.begin(),
             fresh.end(),
             [](const Entry& a, const Entry& b) { return a.info.validTime < b.info.validTime; });
