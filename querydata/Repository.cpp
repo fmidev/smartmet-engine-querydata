@@ -1011,7 +1011,7 @@ Repository::ContentTable Repository::getProducerInfo(const ProducerList& produce
       ++column;
       resultTable->set(column, row, thisConfig.type);
       ++column;
-      resultTable->set(column, row, thisConfig.type);
+      resultTable->set(column, row, thisConfig.leveltype);
       ++column;
       resultTable->set(column, row, Fmi::to_string(thisConfig.isrelativeuv));
       ++column;

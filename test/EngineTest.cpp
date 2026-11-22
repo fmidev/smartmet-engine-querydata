@@ -102,6 +102,36 @@ void producers()
 
 // ----------------------------------------------------------------------
 
+void producerinfo()
+{
+  // The table must show the level type of the producer in its own column
+  auto info = qengine->getProducerInfo("sql", std::string("ecmwf_skandinavia_painepinta"));
+  const auto& table = *info;
+  const auto& headers = table.getNames();
+
+  std::size_t column = 0;
+  bool found = false;
+  for (const auto& header : headers)
+  {
+    if (header == "leveltype")
+    {
+      found = true;
+      break;
+    }
+    ++column;
+  }
+  if (!found)
+    TEST_FAILED("The producer info has no leveltype column");
+
+  const auto value = table.get(column, 0);
+  if (value != "pressure")
+    TEST_FAILED("The leveltype of ecmwf_skandinavia_painepinta should be pressure, not " + value);
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 void find()
 {
   // The first producer covering the point is selected
@@ -387,6 +417,7 @@ class tests : public tframe::tests
   {
     TEST(range);
     TEST(producers);
+    TEST(producerinfo);
     TEST(find);
     TEST(origintimes);
     TEST(timeperiod);
