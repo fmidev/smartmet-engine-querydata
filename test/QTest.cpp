@@ -162,3 +162,33 @@ BOOST_AUTO_TEST_CASE(climatology_of_year_2000_has_leap_day)
   BOOST_REQUIRE_MESSAGE(dvalue != nullptr, "Temperature is not a floating point value");
   BOOST_CHECK_CLOSE(*dvalue, 29.0, 0.001);
 }
+
+// The nearest valid point is searched in both directions from the nearest grid point. The search
+// ended in both directions when the point on the western side was too far, even though the
+// point on the eastern side was within the search radius.
+
+BOOST_AUTO_TEST_CASE(valid_point_is_searched_on_both_sides)
+{
+  NFmiMetTime t(2024, 1, 15, 12, 0, 0);
+  auto data = make_data({kFmiTemperature}, {t});
+  fill(*data, kFmiTemperature, 5, 26, 62);
+  TemporaryFile file(*data);
+
+  auto model =
+      Model::create(file.path, "test", "surface", false, false, false, false, 3600, 600, false);
+
+  // The nearest grid point 25,62 has no data. 24,62 is about 73 km away, 26,62 about 31 km.
+  auto p = model->validPoint(NFmiPoint(25.4, 62), 50, t);
+  BOOST_CHECK_CLOSE(p.X(), 26.0, 0.001);
+  BOOST_CHECK_CLOSE(p.Y(), 62.0, 0.001);
+
+  // And the same in the north-south direction: 25,61 is about 155 km away, 25,63 about 67 km
+  auto data2 = make_data({kFmiTemperature}, {t});
+  fill(*data2, kFmiTemperature, 5, 25, 63);
+  TemporaryFile file2(*data2);
+  auto model2 =
+      Model::create(file2.path, "test", "surface", false, false, false, false, 3600, 600, false);
+  p = model2->validPoint(NFmiPoint(25, 62.4), 100, t);
+  BOOST_CHECK_CLOSE(p.X(), 25.0, 0.001);
+  BOOST_CHECK_CLOSE(p.Y(), 63.0, 0.001);
+}

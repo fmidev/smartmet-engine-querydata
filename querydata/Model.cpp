@@ -5,6 +5,7 @@
 // ======================================================================
 
 #include "Model.h"
+#include <array>
 #include <macgyver/Exception.h>
 #include <macgyver/FileSystem.h>
 #include <macgyver/Hash.h>
@@ -457,25 +458,45 @@ NFmiPoint Model::validPoint(const NFmiPoint& latlon, double maxdist, const NFmiM
     bool ok = false;
     double bestdistance = maxdist * 1000;
 
-    for (unsigned int y = 1;; y++)
+    // The offsets alternate between the two directions. The search in one direction ends at
+    // the first point which is outside the grid or too far, the other direction is still
+    // searched since the nearest grid point is not in the middle of its neighbours.
+
+    std::array<bool, 2> yend{false, false};
+
+    for (unsigned int y = 1; !yend[0] || !yend[1]; y++)
     {
+      if (yend[y % 2])
+        continue;
+
       int j = (2 * (y % 2) - 1) * (y >> 1);  // 0,-1,1,-2,2,-3,3... NOLINT(hicpp-signed-bitwise)
 
       NFmiPoint p = qi.PeekLocationLatLon(0, j);
       double distance = NFmiGeoTools::GeoDistance(latlon.X(), latlon.Y(), p.X(), p.Y());
 
-      if (distance > bestdistance)
-        break;
-
-      for (unsigned int x = 1;; x++)
+      if (p.X() == kFloatMissing || distance > bestdistance)
       {
+        yend[y % 2] = true;
+        continue;
+      }
+
+      std::array<bool, 2> xend{false, false};
+
+      for (unsigned int x = 1; !xend[0] || !xend[1]; x++)
+      {
+        if (xend[x % 2])
+          continue;
+
         int i = (2 * (x % 2) - 1) * (x >> 1);  // 0,-1,1,-2,2,-3,3... NOLINT(hicpp-signed-bitwise)
 
         p = qi.PeekLocationLatLon(i, j);
         distance = NFmiGeoTools::GeoDistance(latlon.X(), latlon.Y(), p.X(), p.Y());
 
-        if (distance > bestdistance)
-          break;
+        if (p.X() == kFloatMissing || distance > bestdistance)
+        {
+          xend[x % 2] = true;
+          continue;
+        }
 
         // Check whether this point has any valid data at the given time.
         qi.LocationIndex(qi.PeekLocationIndex(i, j));
