@@ -131,3 +131,34 @@ BOOST_AUTO_TEST_CASE(snow1h_is_read_from_the_data)
   BOOST_REQUIRE_MESSAGE(dvalue != nullptr, "Snow1h is not a floating point value");
   BOOST_CHECK_CLOSE(*dvalue, 2.5, 0.001);
 }
+
+// A climatology with an origin time in a leap year divisible by 400 has data for February 29th.
+// The 29th was changed to the 28th since 2000 was not considered a leap year.
+
+BOOST_AUTO_TEST_CASE(climatology_of_year_2000_has_leap_day)
+{
+  auto data = make_data({kFmiTemperature},
+                        {NFmiMetTime(2000, 2, 28, 12, 0, 0),
+                         NFmiMetTime(2000, 2, 29, 12, 0, 0),
+                         NFmiMetTime(2000, 3, 1, 12, 0, 0)});
+  {
+    NFmiFastQueryInfo qi(data.get());
+    qi.First();
+    float value = 28;
+    for (qi.ResetTime(); qi.NextTime(); value += 1)
+      for (qi.ResetLocation(); qi.NextLocation();)
+        qi.FloatValue(value);  // 28, 29, 30
+  }
+  TemporaryFile file(*data);
+
+  auto model =
+      Model::create(file.path, "test", "surface", true, true, false, false, 3600, 600, false);
+  Q q = std::make_shared<QImpl>(model);
+
+  Spine::Parameter param("Temperature", Spine::Parameter::Type::Data, kFmiTemperature);
+  auto value = get_value(q, param, 25, 62, Fmi::DateTime(Fmi::Date(2024, 2, 29), Fmi::Hours(12)));
+
+  auto* dvalue = std::get_if<double>(&value);
+  BOOST_REQUIRE_MESSAGE(dvalue != nullptr, "Temperature is not a floating point value");
+  BOOST_CHECK_CLOSE(*dvalue, 29.0, 0.001);
+}
