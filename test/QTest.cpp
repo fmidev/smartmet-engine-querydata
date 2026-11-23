@@ -1,0 +1,133 @@
+#define BOOST_TEST_MODULE QTest
+#include "../querydata/Model.h"
+#include "../querydata/ParameterOptions.h"
+#include "../querydata/Q.h"
+#include <boost/test/included/unit_test.hpp>
+#include <macgyver/LocalDateTime.h>
+#include <macgyver/TimeFormatter.h>
+#include <newbase/NFmiFastQueryInfo.h>
+#include <newbase/NFmiLatLonArea.h>
+#include <newbase/NFmiQueryData.h>
+#include <newbase/NFmiQueryDataUtil.h>
+#include <newbase/NFmiTimeList.h>
+#include <spine/Location.h>
+#include <spine/Parameter.h>
+#include <filesystem>
+#include <locale>
+#include <memory>
+#include <string>
+#include <unistd.h>
+#include <vector>
+
+using namespace SmartMet::Engine::Querydata;
+using namespace SmartMet;
+
+namespace
+{
+// A latlon grid with one degree spacing: longitudes 20...30, latitudes 60...65. All values
+// are missing.
+
+std::shared_ptr<NFmiQueryData> make_data(const std::vector<FmiParameterName>& params,
+                                         const std::vector<NFmiMetTime>& times)
+{
+  NFmiParamBag pbag;
+  for (auto param : params)
+    pbag.Add(NFmiDataIdent(NFmiParam(param, "test", kFloatMissing, kFloatMissing, kFloatMissing,
+                                     kFloatMissing, "%.1f", kLinearly)));
+
+  NFmiTimeList tlist;
+  for (const auto& t : times)
+    tlist.Add(new NFmiMetTime(t));
+
+  NFmiLatLonArea area(NFmiPoint(20, 60), NFmiPoint(30, 65));
+  NFmiGrid grid(&area, 11, 6);
+
+  NFmiParamDescriptor pdesc(pbag);
+  NFmiTimeDescriptor tdesc(times.front(), tlist);
+  NFmiHPlaceDescriptor hdesc(grid);
+  NFmiVPlaceDescriptor vdesc;
+  NFmiQueryInfo info(pdesc, tdesc, hdesc, vdesc);
+
+  return std::shared_ptr<NFmiQueryData>(NFmiQueryDataUtil::CreateEmptyData(info));
+}
+
+// Set the value of all grid points and times, or of one grid point (longitude and latitude are
+// grid coordinates) at all times
+
+void fill(NFmiQueryData& data, FmiParameterName param, float value, int lon = -1, int lat = -1)
+{
+  NFmiFastQueryInfo qi(&data);
+  BOOST_REQUIRE(qi.Param(param));
+  qi.First();
+  BOOST_REQUIRE(qi.Param(param));
+  for (qi.ResetTime(); qi.NextTime();)
+    for (qi.ResetLocation(); qi.NextLocation();)
+    {
+      auto p = qi.LatLon();
+      if (lon < 0 || (std::lround(p.X()) == lon && std::lround(p.Y()) == lat))
+        qi.FloatValue(value);
+    }
+}
+
+// Models with the climatology or the partial grid setting can only be made from a file
+
+struct TemporaryFile
+{
+  std::filesystem::path path;
+
+  explicit TemporaryFile(const NFmiQueryData& data)
+      : path(std::filesystem::temp_directory_path() /
+             ("smartmet_qtest_" + std::to_string(getpid()) + ".sqd"))
+  {
+    data.Write(path.string());
+  }
+  ~TemporaryFile()
+  {
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
+  }
+};
+
+TS::Value get_value(const Q& q,
+                    const Spine::Parameter& param,
+                    double lon,
+                    double lat,
+                    const Fmi::DateTime& t)
+{
+  const Producer producer = "test";
+  const Spine::Location loc(lon, lat);
+  const std::string empty;
+  const std::string lang = "fi";
+  const std::string zone = "UTC";
+  const std::locale locale;
+  const bool nearest = false;
+  NFmiPoint lastpoint;
+  std::unique_ptr<Fmi::TimeFormatter> formatter(Fmi::TimeFormatter::create("iso"));
+
+  ParameterOptions opt(param, producer, loc, empty, empty, *formatter, empty, lang, locale, zone,
+                       nearest, 0, lastpoint);
+
+  return q->value(opt, Fmi::LocalDateTime(t, Fmi::TimeZonePtr::utc));
+}
+}  // namespace
+
+// Snow1h must be the value in the data when the data has the parameter. The result of the test
+// for the existence of the parameter was returned instead, hence the value was always 1.
+
+BOOST_AUTO_TEST_CASE(snow1h_is_read_from_the_data)
+{
+  NFmiMetTime t(2024, 1, 15, 12, 0, 0);
+  auto data = make_data({kFmiSnow1h, kFmiTemperature}, {t});
+  fill(*data, kFmiSnow1h, 2.5);
+  fill(*data, kFmiTemperature, -5);
+
+  Q q = std::make_shared<QImpl>(Model::create(data, 1234));
+
+  Spine::Parameter param("Snow1h", Spine::Parameter::Type::DataDerived, kFmiSnow1h);
+  auto value =
+      get_value(q, param, 25, 62, Fmi::DateTime(Fmi::Date(2024, 1, 15), Fmi::Hours(12)));
+
+  auto* dvalue = std::get_if<double>(&value);
+  BOOST_REQUIRE_MESSAGE(dvalue != nullptr, "Snow1h is not a floating point value");
+  BOOST_CHECK_CLOSE(*dvalue, 2.5, 0.001);
+}

@@ -694,7 +694,12 @@ TS::Value Snow1h(QImpl &q, const Spine::Location &loc, const Fmi::LocalDateTime 
   {
     // Use the actual Snow1h if it is present
     if (q.param(kFmiSnow1h))
-      return q.param(kFmiSnow1h);
+    {
+      float snow = q.interpolate(NFmiPoint(loc.longitude, loc.latitude), NFmiMetTime(ldt), maxgap);
+      if (snow == kFloatMissing)
+        return TS::None();
+      return snow;
+    }
 
     if (!q.param(kFmiTemperature))
       return TS::None();
