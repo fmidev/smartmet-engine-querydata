@@ -9,6 +9,7 @@
 #include <gis/OGR.h>
 #include <gis/SpatialReference.h>
 #include <macgyver/Astronomy.h>
+#include <macgyver/Cancellation.h>
 #include <macgyver/CharsetTools.h>
 #include <macgyver/DateTime.h>
 #include <macgyver/Exception.h>
@@ -3741,6 +3742,8 @@ TS::TimeSeriesGroupPtr QImpl::values(const ParameterOptions &param,
 
     for (const auto &mask : indexmask)
     {
+      Fmi::check_cancelled();
+
       // Indexed latlon
       NFmiPoint latlon(latLon(mask));
 
@@ -3797,6 +3800,8 @@ TS::TimeSeriesGroupPtr QImpl::valuesAtPressure(const ParameterOptions &param,
 
     for (const auto &mask : indexmask)
     {
+      Fmi::check_cancelled();
+
       // Indexed latlon
       NFmiPoint latlon(latLon(mask));
 
@@ -3853,6 +3858,8 @@ TS::TimeSeriesGroupPtr QImpl::valuesAtHeight(const ParameterOptions &param,
 
     for (const auto &mask : indexmask)
     {
+      Fmi::check_cancelled();
+
       // Indexed latlon
       NFmiPoint latlon(latLon(mask));
 
@@ -3914,6 +3921,8 @@ TS::TimeSeriesGroupPtr QImpl::values(const ParameterOptions &param,
 
     for (const Spine::LocationPtr &loc : llist)
     {
+      Fmi::check_cancelled();
+
       ParameterOptions paramOptions(param.par,
                                     param.producer,
                                     *loc,
@@ -3955,6 +3964,8 @@ TS::TimeSeriesGroupPtr QImpl::valuesAtPressure(const ParameterOptions &param,
 
     for (const Spine::LocationPtr &loc : llist)
     {
+      Fmi::check_cancelled();
+
       ParameterOptions paramOptions(param.par,
                                     param.producer,
                                     *loc,
@@ -3996,6 +4007,8 @@ TS::TimeSeriesGroupPtr QImpl::valuesAtHeight(const ParameterOptions &param,
 
     for (const Spine::LocationPtr &loc : llist)
     {
+      Fmi::check_cancelled();
+
       ParameterOptions paramOptions(param.par,
                                     param.producer,
                                     *loc,
@@ -4109,11 +4122,16 @@ Q QImpl::sample(const Spine::Parameter &theParameter,
 
     const auto &mylocale = std::locale::classic();
 
+    std::size_t counter = 0;
     for (dstinfo.ResetLevel(); dstinfo.NextLevel();)
     {
+      Fmi::check_cancelled();
       itsInfo->Level(*dstinfo.Level());
       for (dstinfo.ResetLocation(); dstinfo.NextLocation();)
       {
+        if ((++counter & 1023) == 0)
+          Fmi::check_cancelled();
+
         auto latlon = dstinfo.LatLon();
 
         Spine::Location loc(latlon.X(), latlon.Y());
