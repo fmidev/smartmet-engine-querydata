@@ -377,6 +377,32 @@ const Repository::SharedModels& Repository::findProducer(const std::string& prod
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Find the configuration of the named producer, possibly based on an alias
+ *
+ * Returns a null pointer if the producer is not known.
+ */
+// ----------------------------------------------------------------------
+
+const ProducerConfig* Repository::findProducerConfig(const std::string& producer) const
+{
+  const auto pos = itsProducerConfigs.find(producer);
+  if (pos != itsProducerConfigs.end())
+    return &pos->second;
+
+  // Search aliases as in findProducer
+
+  for (const auto& config : itsProducerConfigs)
+  {
+    const auto& aliases = config.second.aliases;
+    if (aliases.find(producer) != aliases.end())
+      return &config.second;
+  }
+
+  return nullptr;
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \brief Get newest data for the given producer
  */
 // ----------------------------------------------------------------------
@@ -386,12 +412,9 @@ Repository::Selection Repository::select(const Producer& producer) const
   try
   {
     // If the data is multifile select all of them instead of just the latest file
-    const auto prod_config = itsProducerConfigs.find(producer);
-    if (prod_config != itsProducerConfigs.end())
-    {
-      if (prod_config->second.ismultifile)
-        return selectAll(producer);
-    }
+    const auto* prod_config = findProducerConfig(producer);
+    if (prod_config != nullptr && prod_config->ismultifile)
+      return selectAll(producer);
 
     // Select the latest model only
 
@@ -553,12 +576,9 @@ Repository::Selection Repository::select(const Producer& producer,
   try
   {
     // If the data is not a multifile ignore the timeperiod parameter
-    const auto prod_config = itsProducerConfigs.find(producer);
-    if (prod_config != itsProducerConfigs.end())
-    {
-      if (!prod_config->second.ismultifile)
-        return select(producer);
-    }
+    const auto* prod_config = findProducerConfig(producer);
+    if (prod_config != nullptr && !prod_config->ismultifile)
+      return select(producer);
 
     // Find the models
     const auto& models = findProducer(producer);

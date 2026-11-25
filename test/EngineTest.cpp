@@ -312,6 +312,17 @@ void multifile()
     TEST_FAILED("A 10 minute radar period should have at least 2 times, got " +
                 std::to_string(subtimes->size()));
 
+  // An alias of a multifile producer selects all the files too, not just the latest one
+  auto qalias = qengine->get("tutka");
+  if (qalias->validTimes()->size() != times->size())
+    TEST_FAILED("Radar multifile should have " + std::to_string(times->size()) +
+                " times with the alias too, got " +
+                std::to_string(qalias->validTimes()->size()));
+  if (SmartMet::Engine::Querydata::hash_value(qalias) != SmartMet::Engine::Querydata::hash_value(q))
+    TEST_FAILED("The alias of the radar multifile should have the hash of the producer");
+  if (qengine->getModelHashValue("tutka").hash != qengine->getModelHashValue("tutka_suomi_rr").hash)
+    TEST_FAILED("The alias of the radar multifile should have the model hash of the producer");
+
   TEST_PASSED();
 }
 

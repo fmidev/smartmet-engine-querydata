@@ -158,6 +158,7 @@ class Repository
   std::map<std::string, ProducerStatus> itsProducerStatus;
 
   const SharedModels& findProducer(const std::string& producer) const;
+  const ProducerConfig* findProducerConfig(const std::string& producer) const;
 
 };  // class Repository
 
