@@ -325,6 +325,15 @@ std::string gdalMetaItem(GDALDataset& ds, std::initializer_list<const char*> key
 }
 
 // The projected area of a GeoTIFF from its geotransform
+// Silences GDAL errors of this thread until the end of the scope, also when an exception is thrown
+struct QuietGdalErrors
+{
+  QuietGdalErrors() { CPLPushErrorHandler(CPLQuietErrorHandler); }
+  ~QuietGdalErrors() { CPLPopErrorHandler(); }
+  QuietGdalErrors(const QuietGdalErrors&) = delete;
+  QuietGdalErrors& operator=(const QuietGdalErrors&) = delete;
+};
+
 std::unique_ptr<NFmiArea> geotiffArea(GDALDataset* ds,
                                       std::size_t nx,
                                       std::size_t ny,
@@ -371,9 +380,10 @@ std::unique_ptr<NFmiArea> geotiffArea(GDALDataset* ds,
   // rely on the null check. For EPSG:3067 this yields a native
   // NFmiTransverseMercatorArea.
   std::unique_ptr<NFmiArea> area;
-  CPLPushErrorHandler(CPLQuietErrorHandler);
-  area.reset(NFmiArea::CreateFromBBox(sr, NFmiPoint(minX, minY), NFmiPoint(maxX, maxY)));
-  CPLPopErrorHandler();
+  {
+    QuietGdalErrors quiet;
+    area.reset(NFmiArea::CreateFromBBox(sr, NFmiPoint(minX, minY), NFmiPoint(maxX, maxY)));
+  }
   if (!area)
     throw Fmi::Exception(BCP, "Failed to construct projection for radar GeoTIFF: " + filename);
   return area;
@@ -598,7 +608,7 @@ std::unique_ptr<NFmiArea> odimArea(const Fmi::HDF5::Hdf5File& file,
                                    const std::string& sphere)
 {
   std::unique_ptr<NFmiArea> area;
-  CPLPushErrorHandler(CPLQuietErrorHandler);
+  QuietGdalErrors quiet;
   if (!file.is_attribute<double>("/where", "LL_lon"))
   {
     // Latvian-style corners
@@ -619,7 +629,6 @@ std::unique_ptr<NFmiArea> odimArea(const Fmi::HDF5::Hdf5File& file,
     area.reset(NFmiArea::CreateFromCorners(
         projdef, sphere, NFmiPoint(LL_lon, LL_lat), NFmiPoint(UR_lon, UR_lat)));
   }
-  CPLPopErrorHandler();
   return area;
 }
 
