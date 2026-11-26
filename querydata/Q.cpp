@@ -4164,6 +4164,7 @@ Q QImpl::sample(const Spine::Parameter &theParameter,
     // Return the new Q but with a new hash value
 
     std::size_t hash = itsHashValue;
+    Fmi::hash_combine(hash, theParameter.hashValue());
     Fmi::hash_combine(hash, Fmi::hash_value(theResolution));
     Fmi::hash_combine(hash, Fmi::hash_value(theTime));
     Fmi::hash_combine(hash, Fmi::hash_value(theXmin));

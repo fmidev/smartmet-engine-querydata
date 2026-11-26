@@ -192,3 +192,25 @@ BOOST_AUTO_TEST_CASE(valid_point_is_searched_on_both_sides)
   BOOST_CHECK_CLOSE(p.X(), 25.0, 0.001);
   BOOST_CHECK_CLOSE(p.Y(), 63.0, 0.001);
 }
+
+// A sample contains only the parameter sampled, hence samples of different parameters must have
+// different hash values. The parameter was not part of the hash.
+
+BOOST_AUTO_TEST_CASE(samples_of_different_parameters_have_different_hashes)
+{
+  NFmiMetTime t(2024, 1, 15, 12, 0, 0);
+  auto data = make_data({kFmiTemperature, kFmiPressure}, {t});
+  fill(*data, kFmiTemperature, -5);
+  fill(*data, kFmiPressure, 1000);
+
+  Q q = std::make_shared<QImpl>(Model::create(data, 1234));
+
+  Spine::Parameter temperature("Temperature", Spine::Parameter::Type::Data, kFmiTemperature);
+  Spine::Parameter pressure("Pressure", Spine::Parameter::Type::Data, kFmiPressure);
+  Fmi::DateTime time(Fmi::Date(2024, 1, 15), Fmi::Hours(12));
+  Fmi::SpatialReference crs("WGS84");
+
+  auto q1 = q->sample(temperature, time, crs, 21, 61, 29, 64, 50);
+  auto q2 = q->sample(pressure, time, crs, 21, 61, 29, 64, 50);
+  BOOST_CHECK_NE(hash_value(q1), hash_value(q2));
+}
