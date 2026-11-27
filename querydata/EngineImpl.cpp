@@ -495,7 +495,7 @@ CacheReportingStruct EngineImpl::getCacheSizes() const
  */
 // ----------------------------------------------------------------------
 
-const ProducerList& EngineImpl::producers() const
+ProducerList EngineImpl::producers() const
 {
   try
   {
@@ -1019,7 +1019,7 @@ std::list<MetaData> EngineImpl::getEngineMetadataWithOptions(
  */
 // ----------------------------------------------------------------------
 
-const ProducerConfig& EngineImpl::getProducerConfig(const std::string& producer) const
+ProducerConfig EngineImpl::getProducerConfig(const std::string& producer) const
 {
   try
   {

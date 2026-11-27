@@ -78,7 +78,7 @@ class EngineImpl final : public Engine
   static Engine* create(const std::string& configfile);
 
   // request available information
-  const ProducerList& producers() const override;                    // available producers
+  ProducerList producers() const override;                           // available producers
   OriginTimes origintimes(const Producer& producer) const override;  // available origintimes
   RadarLayerMetaData getRadarLayerMetaData(const Producer& producer) const override;
 
@@ -144,7 +144,7 @@ class EngineImpl final : public Engine
 
  public:
   // get producer's configuration
-  const ProducerConfig& getProducerConfig(const std::string& producer) const override;
+  ProducerConfig getProducerConfig(const std::string& producer) const override;
 
  protected:
   CoordinatesPtr getWorldCoordinatesDefault(const Q& theQ) const override;

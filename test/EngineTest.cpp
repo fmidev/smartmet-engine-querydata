@@ -28,6 +28,7 @@
 #include <spine/Options.h>
 #include <spine/Reactor.h>
 #include <cmath>
+#include <type_traits>
 #include <iostream>
 #include <list>
 #include <memory>
@@ -74,6 +75,12 @@ void range()
 
 void producers()
 {
+  // A configuration reload replaces the repository manager, so the results must be copies
+  if (std::is_reference<decltype(qengine->producers())>::value)
+    TEST_FAILED("producers() must not return a reference into the reloadable repository");
+  if (std::is_reference<decltype(qengine->getProducerConfig(""))>::value)
+    TEST_FAILED("getProducerConfig() must not return a reference into the reloadable repository");
+
   const auto& list = qengine->producers();
   const std::list<std::string> expected{"pal_skandinavia",
                                         "tutka_suomi_rr",

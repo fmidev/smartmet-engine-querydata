@@ -74,7 +74,7 @@ class Engine : public Spine::SmartMetEngine
   /**
    *   @brief Return available producers
    */
-  virtual const ProducerList& producers() const;
+  virtual ProducerList producers() const;
 
   /**
    *   @brief Return available origintimes
@@ -182,7 +182,7 @@ class Engine : public Spine::SmartMetEngine
     return getEngineMetadataWithOptions(theOptions);
   }
 
-  virtual const ProducerConfig& getProducerConfig(const std::string& producer) const;
+  virtual ProducerConfig getProducerConfig(const std::string& producer) const;
 
   CoordinatesPtr getWorldCoordinates(const Q& theQ) const
   {

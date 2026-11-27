@@ -33,7 +33,7 @@ Engine::Engine() = default;
 
 Engine::~Engine() = default;
 
-const ProducerList& Engine::producers() const
+ProducerList Engine::producers() const
 {
   return emptyProducerList;
 }
@@ -126,7 +126,7 @@ Fmi::TimePeriod Engine::getProducerTimePeriod(const Producer& /* producer */) co
   REPORT_DISABLED;
 }
 
-const ProducerConfig& Engine::getProducerConfig(const std::string& /* producer */) const
+ProducerConfig Engine::getProducerConfig(const std::string& /* producer */) const
 {
   REPORT_DISABLED;
 }
