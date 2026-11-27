@@ -32,9 +32,9 @@ BuildRequires: rpm-build
 BuildRequires: zlib-devel
 BuildRequires: %{smartmet_fmt_devel}
 BuildRequires: smartmet-library-timeseries-devel >= 26.11.4
-BuildRequires: smartmet-library-macgyver-devel >= 26.11.6
+BuildRequires: smartmet-library-macgyver-devel >= 26.11.26
 BuildRequires: smartmet-library-newbase-devel >= 26.10.16
-BuildRequires: smartmet-library-spine-devel >= 26.11.4
+BuildRequires: smartmet-library-spine-devel >= 26.11.26
 Requires: %{smartmet_boost}-iostreams
 Requires: %{smartmet_boost}-serialization
 Requires: %{smartmet_boost}-system
@@ -44,9 +44,9 @@ Requires: jsoncpp >= 1.8.4
 Requires: %{smartmet_fmt}
 Requires: zlib
 Requires: smartmet-library-timeseries >= 26.11.4
-Requires: smartmet-library-macgyver >= 26.11.6
+Requires: smartmet-library-macgyver >= 26.11.26
 Requires: smartmet-library-newbase >= 26.10.17
-Requires: smartmet-library-spine >= 26.11.4
+Requires: smartmet-library-spine >= 26.11.26
 #TestRequires: smartmet-utils-devel >= 26.9.3
 #TestRequires: jsoncpp-devel >= 1.8.4
 #TestRequires: gdal312-devel
@@ -58,9 +58,9 @@ Requires: smartmet-library-spine >= 26.11.4
 #TestRequires: zlib-devel
 #TestRequires: smartmet-library-regression
 #TestRequires: smartmet-library-gis-devel
-#TestRequires: smartmet-library-macgyver-devel >= 26.11.6
+#TestRequires: smartmet-library-macgyver-devel >= 26.11.26
 #TestRequires: smartmet-library-newbase-devel >= 26.10.16
-#TestRequires: smartmet-library-spine-devel >= 26.11.4
+#TestRequires: smartmet-library-spine-devel >= 26.11.26
 #TestRequires: smartmet-library-timeseries-devel >= 26.11.4
 #TestRequires: smartmet-test-data
 Provides: %{LIBNAME}
