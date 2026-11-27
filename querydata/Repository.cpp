@@ -10,6 +10,7 @@
 #include <boost/algorithm/string/join.hpp>
 #include <boost/numeric/conversion/cast.hpp>
 #include <boost/tuple/tuple.hpp>
+#include <macgyver/Cancellation.h>
 #include <macgyver/Exception.h>
 #include <macgyver/StringConversion.h>
 #include <macgyver/TimeFormatter.h>
@@ -935,6 +936,8 @@ Repository::ContentTable Repository::getProducerInfo(const ProducerList& produce
     unsigned int row = 0;
     for (const auto& producer : producerlist)
     {
+      Fmi::check_cancelled();
+
       if (producer.empty() || itsProducerConfigs.find(producer) == itsProducerConfigs.end())
         continue;
 
@@ -1052,6 +1055,8 @@ Repository::ContentTable Repository::getParameterInfo(const ProducerList& produc
     ParameterIdProducers pip;
     for (const auto& producer : producerlist)
     {
+      Fmi::check_cancelled();
+
       const auto producer_model = itsProducers.find(producer);
       if (producer_model == itsProducers.end() || producer_model->second.empty())
         continue;
@@ -1140,6 +1145,8 @@ Repository::ContentTable Repository::getRepoContents(const std::string& producer
 
       for (const auto& modit : theseModels)
       {
+        Fmi::check_cancelled();
+
         auto model = modit.second;
         auto qi = model->info();
 
@@ -1342,6 +1349,7 @@ std::list<MetaData> Repository::getRepoMetadata(const std::string& producer) con
 
     for (const auto& origintime_model : models)
     {
+      Fmi::check_cancelled();
       QImpl q(origintime_model.second);
       props.push_back(q.metaData());
     }
@@ -1393,6 +1401,7 @@ std::list<MetaData> Repository::getRepoMetadata() const
 
       for (const auto& origintime_model : models)
       {
+        Fmi::check_cancelled();
         QImpl q(origintime_model.second);
         props.push_back(q.metaData());
       }
