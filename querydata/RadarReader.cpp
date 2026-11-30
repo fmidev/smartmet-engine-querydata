@@ -38,6 +38,7 @@
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <cpl_error.h>
 #include <ctime>
 #include <gdal_priv.h>
 #include <initializer_list>
@@ -468,9 +469,11 @@ std::shared_ptr<NFmiQueryData> readGeoTiff(const std::filesystem::path& path)
   const std::string filename = path.string();
 
   Fmi::HDF5::ensureGdalRegistered();
+  CPLErrorReset();
   auto* ds = static_cast<GDALDataset*>(GDALOpen(filename.c_str(), GA_ReadOnly));
   if (ds == nullptr)
-    throw Fmi::Exception(BCP, "GDAL failed to open radar GeoTIFF: " + filename);
+    throw Fmi::Exception(BCP, "GDAL failed to open radar GeoTIFF: " + filename)
+        .addParameter("GDAL error", CPLGetLastErrorMsg());
   Guard guard{ds};
 
   const auto nx = static_cast<std::size_t>(ds->GetRasterXSize());
@@ -518,7 +521,8 @@ std::shared_ptr<NFmiQueryData> readGeoTiff(const std::filesystem::path& path)
                               0,
                               0);
   if (err != CE_None)
-    throw Fmi::Exception(BCP, "RasterIO failed for radar GeoTIFF: " + filename);
+    throw Fmi::Exception(BCP, "RasterIO failed for radar GeoTIFF: " + filename)
+        .addParameter("GDAL error", CPLGetLastErrorMsg());
 
   // Build the querydata descriptors (single param / level / time).
   NFmiParam param(static_cast<unsigned long>(paramId), paramName);
@@ -767,9 +771,11 @@ RadarFrameInfo readGeoTiffMetadata(const std::filesystem::path& path)
 {
   const std::string filename = path.string();
   Fmi::HDF5::ensureGdalRegistered();
+  CPLErrorReset();
   auto* ds = static_cast<GDALDataset*>(GDALOpen(filename.c_str(), GA_ReadOnly));
   if (ds == nullptr)
-    throw Fmi::Exception(BCP, "GDAL failed to open radar GeoTIFF: " + filename);
+    throw Fmi::Exception(BCP, "GDAL failed to open radar GeoTIFF: " + filename)
+        .addParameter("GDAL error", CPLGetLastErrorMsg());
   Guard guard{ds};
 
   RadarFrameInfo info;
