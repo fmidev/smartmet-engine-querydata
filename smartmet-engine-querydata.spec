@@ -76,6 +76,13 @@ Group: SmartMet/Development
 Provides: %{SPECNAME}-devel
 Requires: gdal312-devel
 Requires: %{SPECNAME} = %{version}-%{release}
+Requires: smartmet-library-macgyver-devel
+Requires: smartmet-library-newbase-devel
+Requires: smartmet-library-spine-devel
+Requires: smartmet-library-gis-devel
+Requires: smartmet-library-timeseries-devel
+Requires: libconfig17-devel
+Requires: %{smartmet_boost}-devel
 
 Obsoletes: smartmet-brainstorm-qengine-devel < 16.11.1
 %description -n %{SPECNAME}-devel
