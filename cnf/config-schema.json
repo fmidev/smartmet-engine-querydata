@@ -1,0 +1,100 @@
+{
+  "schema": "smartmet-config-schema/1",
+  "module": "engines.querydata",
+  "package": "smartmet-engine-querydata",
+  "format": "libconfig",
+  "doc": "Querydata engine: the producers whose querydata files are loaded, and caches.",
+  "defs": {
+    "duration": { "type": "string", "format": "duration" },
+    "producer": {
+      "type": "group",
+      "doc": "One producer. Unknown settings stop the engine.",
+      "additional": "error",
+      "settings": {
+        "alias": {
+          "type": "oneOf",
+          "doc": "Other names of the producer.",
+          "options": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
+        },
+        "directory": { "type": "string", "mandatory": true, "format": "path", "pathBase": "host", "doc": "Directory of the querydata files." },
+        "pattern": { "type": "string", "mandatory": true, "format": "regex", "doc": "Regular expression for the file names." },
+        "multifile": { "type": "bool", "default": false, "doc": "Combine the files into one time series." },
+        "lazy": { "type": "bool", "default": false, "doc": "Radar producer decoded on access." },
+        "forecast": { "type": "bool", "default": true },
+        "climatology": { "type": "bool", "default": false },
+        "fullgrid": { "type": "bool", "default": true, "doc": "No grid points without valid values." },
+        "staticgrid": { "type": "bool", "default": false, "doc": "Valid grid points do not change during the season." },
+        "relative_uv": { "type": "bool", "default": false, "doc": "U and V winds are relative to the grid orientation." },
+        "mmap": { "type": "bool", "default": true, "doc": "Memory map the files." },
+        "refresh_interval_secs": { "type": "int", "default": 60, "min": 1, "rangeLevel": "error", "unit": "seconds" },
+        "number_to_keep": { "type": "int", "default": 2, "min": 1, "max": 999999, "rangeLevel": "error", "doc": "Newest files kept loaded." },
+        "max_age": { "$ref": "duration", "default": "0", "defaultDoc": "unlimited", "doc": "Unload older files." },
+        "max_latest_age": { "$ref": "duration", "default": "0", "defaultDoc": "not checked", "doc": "Do not use the producer if its newest file is older." },
+        "update_interval": { "$ref": "duration", "default": "PT1H", "minSeconds": 60, "rangeLevel": "error", "doc": "Expected interval of new files, for HTTP expiration." },
+        "minimum_expires": { "$ref": "duration", "default": "PT10M", "doc": "Smallest HTTP expiration time." },
+        "maxdistance": {
+          "type": "float",
+          "default": -1.0,
+          "max": 9999.999,
+          "rangeLevel": "error",
+          "unit": "km",
+          "doc": "Largest search radius around a point; negative = the timeseries default."
+        },
+        "type": { "type": "string", "default": "grid", "doc": "Shown in the qengine admin listing." },
+        "leveltype": { "type": "string", "default": "surface", "doc": "Level type used to choose between producers." }
+      }
+    },
+    "translationValue": {
+      "type": "group",
+      "doc": "Translations of one parameter value: value = N; and a JSON string per language.",
+      "settings": { "value": { "type": "int", "mandatory": true } },
+      "map": { "node": { "type": "string" }, "keyPattern": "^[a-z]{2,3}([_-][A-Za-z]+)?$" }
+    }
+  },
+  "root": {
+    "type": "group",
+    "settings": {
+      "disabled": { "type": "bool", "default": false, "doc": "Do not start the engine." },
+      "verbose": { "type": "bool", "default": false, "hostOverride": true },
+      "maxthreads": { "type": "int", "default": 10, "min": 1, "hostOverride": true, "doc": "Threads loading files." },
+      "producers": {
+        "type": "array",
+        "mandatory": true,
+        "items": { "type": "string" },
+        "doc": "The producers to load, in search order. Each needs a group of settings with the same name."
+      },
+      "cache": {
+        "type": "group",
+        "settings": {
+          "lat_lon_size": { "type": "int", "default": 500, "min": 0, "doc": "Grid coordinate caches." },
+          "coordinates_size": { "type": "int", "default": 100, "min": 0, "doc": "Projected grid coordinates." },
+          "values_size": { "type": "int", "default": 5000, "min": 0, "doc": "Processed grid values." }
+        }
+      },
+      "radar": {
+        "type": "group",
+        "doc": "Lazy radar producers.",
+        "settings": {
+          "scratch_directory": { "type": "string", "format": "path", "pathBase": "host", "doc": "Directory for decoded frames; a real disk." },
+          "cache_size": { "type": "int64", "default": 0, "min": 0, "unit": "bytes", "doc": "Byte budget of the scratch cache; 0 = unlimited. Must be written with an L suffix (1000000L)." },
+          "idle_timeout": { "type": "int", "default": 0, "min": 0, "unit": "seconds", "doc": "Unload an untouched lazy producer after this; 0 = never." }
+        }
+      },
+      "language": { "type": "string", "doc": "Default language of parameter value translations." },
+      "parameter_translations": {
+        "type": "group",
+        "doc": "Translations of parameter values: ParameterName = ( { value = 1; en = \"...\"; }, ... ).",
+        "map": { "node": { "type": "list", "items": { "$ref": "translationValue" } } }
+      },
+      "translations": {
+        "type": "group",
+        "doc": "Old name of parameter_translations, used only if that is not set.",
+        "map": { "node": { "type": "list", "items": { "$ref": "translationValue" } } }
+      },
+      "valid_points_cache_dir": { "type": "string", "removed": "valid points have been found on the fly since 2026-04; the disk cache is gone" },
+      "clean_valid_points_cache_dir": { "type": "bool", "removed": "valid points have been found on the fly since 2026-04; the disk cache is gone" },
+      "overrides": { "type": "overrides", "doc": "Host specific values of maxthreads and verbose." }
+    },
+    "named": { "namesFrom": "producers", "node": { "$ref": "producer" }, "orphanLevel": "warning" }
+  }
+}
