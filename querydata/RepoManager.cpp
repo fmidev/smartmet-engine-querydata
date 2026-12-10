@@ -496,20 +496,28 @@ void RepoManager::expirationLoop()
     if (Spine::Reactor::isShuttingDown())
       break;
 
-    for (const ProducerConfig& config : itsConfigList)
+    // This is a separate thread: an exception escaping it would terminate the server
+    try
     {
-      if (config.max_age > 0)
+      for (const ProducerConfig& config : itsConfigList)
       {
-        Spine::WriteLock lock(itsMutex);
-        itsRepo.expire(config.producer, config.max_age);
+        if (config.max_age > 0)
+        {
+          Spine::WriteLock lock(itsMutex);
+          itsRepo.expire(config.producer, config.max_age);
+        }
       }
-    }
 
-    // Unload cold lazy radar producers (idle timeout + size budget) and reclaim
-    // orphaned scratch. This is what makes radar.cache_size bind on the working
-    // set: the least-recently-accessed loaded producer is unloaded until the
-    // scratch cache is under budget.
-    sweepLazyProducers();
+      // Unload cold lazy radar producers (idle timeout + size budget) and reclaim
+      // orphaned scratch. This is what makes radar.cache_size bind on the working
+      // set: the least-recently-accessed loaded producer is unloaded until the
+      // scratch cache is under budget.
+      sweepLazyProducers();
+    }
+    catch (...)
+    {
+      Fmi::Exception::Trace(BCP, "Querydata expiration failed").printError();
+    }
   }
 }
 
