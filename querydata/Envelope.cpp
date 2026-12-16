@@ -1,8 +1,12 @@
 #include "Envelope.h"
+#include <newbase/NFmiArea.h>
 #include <newbase/NFmiFastQueryInfo.h>
 #include <newbase/NFmiGlobals.h>
 #include <newbase/NFmiPoint.h>
+#include <newbase/NFmiRect.h>
+#include <newbase/NFmiSaveBaseFactory.h>
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 
 namespace SmartMet
@@ -11,6 +15,34 @@ namespace Engine
 {
 namespace Querydata
 {
+namespace
+{
+// Is the pole of the given latitude inside the grid? A pole on an edge of the grid is not inside
+// it: all the points of the top or the bottom edge of a latlon grid may be at a pole.
+
+bool poleInside(const NFmiArea& area, double latitude)
+{
+  if (area.ClassId() == kNFmiLatLonArea)
+    return false;
+
+  const NFmiPoint xy = area.ToXY(NFmiPoint(0, latitude));
+  if (!std::isfinite(xy.X()) || !std::isfinite(xy.Y()))
+    return false;
+
+  const NFmiRect& rect = area.XYArea();
+  if (xy.X() <= std::min(rect.Left(), rect.Right()) ||
+      xy.X() >= std::max(rect.Left(), rect.Right()) ||
+      xy.Y() <= std::min(rect.Top(), rect.Bottom()) ||
+      xy.Y() >= std::max(rect.Top(), rect.Bottom()))
+    return false;
+
+  // A projection which cannot express the pole may still give coordinates for it: the pole is
+  // in the grid only if the coordinates are those of the pole
+  const NFmiPoint latlon = area.ToLatLon(xy);
+  return (std::abs(latlon.Y() - latitude) < 0.001);
+}
+}  // namespace
+
 WGS84Envelope::WGS84Envelope() : mRangeLon(-180.0, 180.0), mRangeLat(-90.0, 90.0) {}
 
 WGS84Envelope::WGS84Envelope(const WGS84Envelope& other)
@@ -24,8 +56,6 @@ WGS84Envelope::WGS84Envelope(const std::shared_ptr<NFmiFastQueryInfo>& info)
   // Calculate latlon boundary
   info->FirstParam();
 
-  // TODO: This algorithm is bugged, it will not work for arctic data where the pole is in the
-  // middle of the data
   if (info->Area() != nullptr)
   {
     // Gridded data
@@ -46,6 +76,16 @@ WGS84Envelope::WGS84Envelope(const std::shared_ptr<NFmiFastQueryInfo>& info)
         if (id == baseId and yId != 0 and yId != nY - 1)
           id += nX - 2;
       }
+    }
+
+    // The edges of a grid around a pole do not reach the pole, where all the longitudes meet
+
+    const bool north = poleInside(*info->Area(), 90);
+    const bool south = poleInside(*info->Area(), -90);
+    if (north || south)
+    {
+      mRangeLon.set(-180, 180);
+      mRangeLat.set(south ? -90 : mRangeLat.getMin(), north ? 90 : mRangeLat.getMax());
     }
   }
   else
