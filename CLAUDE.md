@@ -18,7 +18,7 @@ make rpm            # Build RPM package (cleans first)
 make install        # Install headers to $(includedir)/smartmet/engines/querydata/ and .so to $(enginedir)
 ```
 
-`make test` builds and runs `test/EngineTest`, which loads the engine through a reactor using `test/cnf/` and the smartmet-test-data files, and `test/RepositoryTest`. The `examples/` directory contains standalone test programs (`QueryDataTest.cpp`, `SmartmetTest.cpp`, `StackAllocationTest.cpp`, and the radar programs `RadarReaderTest.cpp`, `RadarCatalogTest.cpp`, `RadarCacheTest.cpp`) that can be built and run manually:
+`make test` builds and runs `test/EngineTest`, which loads the engine through a reactor using `test/cnf/` and the smartmet-test-data files, `test/DataEventTest`, which checks the data listener events of a producer watching a temporary directory, and the unit tests. The `examples/` directory contains standalone test programs (`QueryDataTest.cpp`, `SmartmetTest.cpp`, `StackAllocationTest.cpp`, and the radar programs `RadarReaderTest.cpp`, `RadarCatalogTest.cpp`, `RadarCacheTest.cpp`) that can be built and run manually:
 
 ```bash
 cd examples && make          # Build example test executables

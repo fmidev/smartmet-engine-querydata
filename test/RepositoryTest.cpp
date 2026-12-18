@@ -53,3 +53,29 @@ BOOST_AUTO_TEST_CASE(remove_unknown)
   repo.remove(producer, datafile);
   BOOST_CHECK(repo.originTimes(producer).empty());
 }
+
+// The removal functions return the removed models so that data listeners can be told
+
+BOOST_AUTO_TEST_CASE(removed_models_are_returned)
+{
+  Repository repo;
+  auto model = load_model();
+  repo.add(producer, model);
+
+  BOOST_CHECK(repo.resize(producer, 1).empty());
+  auto removed = repo.resize(producer, 0);
+  BOOST_REQUIRE_EQUAL(removed.size(), 1U);
+  BOOST_CHECK(removed[0] == model);
+
+  repo.add(producer, model);
+  BOOST_CHECK(repo.remove(producer, "/no/such/file.sqd").empty());
+  removed = repo.remove(producer, datafile);
+  BOOST_REQUIRE_EQUAL(removed.size(), 1U);
+  BOOST_CHECK(removed[0] == model);
+
+  repo.add(producer, model);
+  BOOST_CHECK(repo.expire(producer, 0).empty());  // zero disables expiration
+  removed = repo.expire(producer, 1);
+  BOOST_REQUIRE_EQUAL(removed.size(), 1U);
+  BOOST_CHECK(removed[0] == model);
+}

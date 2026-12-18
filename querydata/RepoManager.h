@@ -6,12 +6,14 @@
 
 #pragma once
 
+#include "DataEvent.h"
 #include "Model.h"
 #include "Producer.h"
 #include "RadarCatalog.h"
 #include "Repository.h"
 #include <boost/atomic.hpp>
 #include <boost/thread.hpp>
+#include <macgyver/AtomicSharedPtr.h>
 #include <macgyver/Cache.h>
 #include <macgyver/CacheStats.h>
 #include <macgyver/DirectoryMonitor.h>
@@ -130,6 +132,13 @@ struct RepoManager
   void setOldManager(std::shared_ptr<RepoManager> oldmanager);
   void removeOldManager();
 
+  // Data events are sent only once the manager is the active one. Pass an
+  // empty pointer to stop sending them.
+  void setDataNotifier(std::shared_ptr<DataNotifier> notifier);
+
+  // Added events for all currently loaded data
+  DataEvents currentDataEvents() const;
+
   Fmi::Cache::CacheStats getCacheStats() const { return itsLatLonCache.statistics(); }
 
  private:
@@ -157,6 +166,15 @@ struct RepoManager
                                      std::chrono::steady_clock::time_point now);
 
   Fmi::DirectoryMonitor::Watcher id(const Producer& producer) const;
+
+  // Must be called with itsMutex locked
+  DataEvents makeDataEvents(DataEvent::Type type,
+                            const Producer& producer,
+                            const std::vector<SharedModel>& models) const;
+  // Must be called with itsMutex unlocked
+  void notify(const DataEvents& events) const;
+
+  Fmi::AtomicSharedPtr<DataNotifier> itsDataNotifier;
 
   int itsMaxThreadCount;
 

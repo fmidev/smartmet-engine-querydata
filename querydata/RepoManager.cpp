@@ -503,8 +503,13 @@ void RepoManager::expirationLoop()
       {
         if (config.max_age > 0)
         {
-          Spine::WriteLock lock(itsMutex);
-          itsRepo.expire(config.producer, config.max_age);
+          DataEvents events;
+          {
+            Spine::WriteLock lock(itsMutex);
+            auto removed = itsRepo.expire(config.producer, config.max_age);
+            events = makeDataEvents(DataEvent::Type::Removed, config.producer, removed);
+          }
+          notify(events);
         }
       }
 
@@ -541,6 +546,114 @@ void RepoManager::setOldManager(std::shared_ptr<RepoManager> oldmanager)
 void RepoManager::removeOldManager()
 {
   itsOldRepoManager.reset();
+}
+
+namespace
+{
+// Must be called with the repository locked
+DataEvents build_data_events(const Repository& repo,
+                             DataEvent::Type type,
+                             const Producer& producer,
+                             const std::vector<SharedModel>& models)
+{
+  DataEvents events;
+  if (models.empty())
+    return events;
+
+  std::size_t latest_hash = 0;
+  try
+  {
+    latest_hash = repo.getModelHashValue(producer).hash;
+  }
+  catch (...)
+  {
+    // No data left for the producer
+  }
+
+  for (const auto& model : models)
+  {
+    DataEvent event;
+    event.type = type;
+    event.producer = producer;
+    event.origintime = model->originTime();
+    event.path = model->path();
+    event.hash = hash_value(*model);
+    event.latest_hash = latest_hash;
+    events.push_back(std::move(event));
+  }
+  return events;
+}
+}  // namespace
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Set the notifier for added and removed data
+ */
+// ----------------------------------------------------------------------
+
+void RepoManager::setDataNotifier(std::shared_ptr<DataNotifier> notifier)
+{
+  itsDataNotifier.store(notifier);
+}
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Build data events. Must be called with itsMutex locked.
+ */
+// ----------------------------------------------------------------------
+
+DataEvents RepoManager::makeDataEvents(DataEvent::Type type,
+                                       const Producer& producer,
+                                       const std::vector<SharedModel>& models) const
+{
+  if (!itsDataNotifier.load())
+    return {};
+  return build_data_events(itsRepo, type, producer, models);
+}
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Send data events. Must be called with itsMutex unlocked.
+ */
+// ----------------------------------------------------------------------
+
+void RepoManager::notify(const DataEvents& events) const
+{
+  if (events.empty())
+    return;
+  auto notifier = itsDataNotifier.load();
+  if (notifier)
+    notifier->notify(events);
+}
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Added events for all currently loaded data
+ */
+// ----------------------------------------------------------------------
+
+DataEvents RepoManager::currentDataEvents() const
+{
+  try
+  {
+    DataEvents events;
+    Spine::ReadLock lock(itsMutex);
+    for (const auto& config : itsConfigList)
+    {
+      std::vector<SharedModel> models;
+      for (const auto& time_model : itsRepo.getAllModels(config.producer))
+        models.push_back(time_model.second);
+
+      auto producer_events =
+          build_data_events(itsRepo, DataEvent::Type::Added, config.producer, models);
+      events.insert(events.end(), producer_events.begin(), producer_events.end());
+    }
+    return events;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception::Trace(BCP, "Failed to list current querydata");
+  }
 }
 
 // ----------------------------------------------------------------------
@@ -689,10 +802,19 @@ void RepoManager::update(Fmi::DirectoryMonitor::Watcher id,
 
     if (!removals.empty())
     {
-      // Take the lock only when needed
-      Spine::WriteLock lock(itsMutex);
-      for (const auto& file : removals)
-        itsRepo.remove(producer, file);
+      DataEvents events;
+      {
+        // Take the lock only when needed
+        Spine::WriteLock lock(itsMutex);
+        std::vector<SharedModel> removed;
+        for (const auto& file : removals)
+        {
+          auto models = itsRepo.remove(producer, file);
+          removed.insert(removed.end(), models.begin(), models.end());
+        }
+        events = makeDataEvents(DataEvent::Type::Removed, producer, removed);
+      }
+      notify(events);
     }
 
     // Done if there are no additions
@@ -839,8 +961,7 @@ SharedModel RepoManager::loadModel(const std::filesystem::path& filename,
     // memory-mapped exactly like ordinary querydata. The model owns and
     // deletes the scratch on eviction/expiry; identity (path, hash,
     // modification time) stays with the source frame.
-    auto scratch =
-        convertRadarToScratch(itsRadarScratchDir, conf.producer, filename, radarformat);
+    auto scratch = convertRadarToScratch(itsRadarScratchDir, conf.producer, filename, radarformat);
     // Mark the source as recently accessed for the cache's group-LRU.
     RadarCache(itsRadarScratchDir, itsRadarCacheBytes).markAccessed(conf.producer);
     return Model::create(filename,
@@ -945,14 +1066,29 @@ void RepoManager::loadModels(const Producer& producer,
 
       updateLatLonCache(model);
 
+      DataEvents events;
       {
         // update structures safely
 
         Spine::WriteLock lock(itsMutex);
         itsRepo.add(producer, model);
         ++successful_loads;
-        itsRepo.resize(producer, conf.number_to_keep);
+        auto removed = itsRepo.resize(producer, conf.number_to_keep);
+
+        // The model may have been rejected for being older than the ones kept
+        // or for having the same origin time as a newer file
+        const auto& models = itsRepo.getAllModels(producer);
+        const auto pos = models.find(model->originTime());
+        const bool added = (pos != models.end() && pos->second == model);
+
+        events = makeDataEvents(DataEvent::Type::Removed, producer, removed);
+        if (added)
+        {
+          auto addition = makeDataEvents(DataEvent::Type::Added, producer, {model});
+          events.insert(events.end(), addition.begin(), addition.end());
+        }
       }
+      notify(events);
     }
     catch (...)
     {
@@ -1057,8 +1193,13 @@ void RepoManager::unloadProducer(const Producer& producer)
 {
   try
   {
-    Spine::WriteLock lock(itsMutex);
-    itsRepo.resize(producer, 0);
+    DataEvents events;
+    {
+      Spine::WriteLock lock(itsMutex);
+      auto removed = itsRepo.resize(producer, 0);
+      events = makeDataEvents(DataEvent::Type::Removed, producer, removed);
+    }
+    notify(events);
   }
   catch (...)
   {

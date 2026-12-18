@@ -1,6 +1,7 @@
 #include "Engine.h"
 #include <macgyver/Exception.h>
 #include <macgyver/TypeName.h>
+#include <utility>
 
 namespace SmartMet::Engine::Querydata
 {
@@ -29,9 +30,19 @@ namespace
 const ProducerList emptyProducerList;
 }
 
-Engine::Engine() = default;
+Engine::Engine() : itsDataNotifier(std::make_shared<DataNotifier>()) {}
 
 Engine::~Engine() = default;
+
+std::size_t Engine::addDataListener(DataListener theListener, bool theReplay)
+{
+  return itsDataNotifier->add(std::move(theListener), theReplay);
+}
+
+void Engine::removeDataListener(std::size_t theToken)
+{
+  itsDataNotifier->remove(theToken);
+}
 
 ProducerList Engine::producers() const
 {
@@ -184,4 +195,7 @@ ValuesPtr Engine::getValuesForParam(const Q& /* theQ */,
 
 void Engine::init() {}
 
-void Engine::shutdown() {}
+void Engine::shutdown()
+{
+  itsDataNotifier->clear();
+}

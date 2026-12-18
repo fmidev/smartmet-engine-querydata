@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DataEvent.h"
 #include "MetaData.h"
 #include "Model.h"
 #include "OriginTime.h"
@@ -207,6 +208,18 @@ class Engine : public Spine::SmartMetEngine
     return getValuesForParam(theQ, theParam, theValuesHash, theTime);
   }
 
+  /**
+   *  @brief Register a listener for added and removed data
+   *
+   *  Returns a token for removeDataListener(). If replay is true, the listener
+   *  is first sent an Added event for all data currently loaded. See
+   *  DataEvent.h for the rules a listener must follow. The listeners are
+   *  removed when the engine shuts down. The disabled engine never calls them.
+   */
+  std::size_t addDataListener(DataListener theListener, bool theReplay = true);
+
+  void removeDataListener(std::size_t theToken);
+
  protected:
   virtual Repository::ContentTable getEngineContentsForAllProducers(
       const std::string& timeFormat, const std::string& projectionFormat) const;
@@ -238,6 +251,9 @@ class Engine : public Spine::SmartMetEngine
   void init() override;
 
   void shutdown() override;
+
+  // Shared with the repository managers, which outlive configuration reloads
+  std::shared_ptr<DataNotifier> itsDataNotifier;
 };
 
 }  // namespace Querydata

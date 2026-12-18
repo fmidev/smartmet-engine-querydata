@@ -48,9 +48,10 @@ class Repository
   void add(const ProducerConfig& config);
   void add(const Producer& producer, const SharedModel& model);
 
-  void remove(const Producer& producer, const std::filesystem::path& path);
-  void resize(const Producer& producer, std::size_t limit);
-  void expire(const Producer& producer, std::size_t max_age);
+  // These return the removed models
+  std::vector<SharedModel> remove(const Producer& producer, const std::filesystem::path& path);
+  std::vector<SharedModel> resize(const Producer& producer, std::size_t limit);
+  std::vector<SharedModel> expire(const Producer& producer, std::size_t max_age);
 
   Producer find(const ProducerList& producerlist,
                 const ProducerList& producerorder,

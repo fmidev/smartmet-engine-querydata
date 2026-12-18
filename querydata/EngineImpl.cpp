@@ -283,6 +283,11 @@ void EngineImpl::init()
       boost::this_thread::sleep_for(boost::chrono::milliseconds(100));
     }
 
+    // Start sending data events. Listeners registered from now on get the
+    // current data replayed to them.
+    repomanager->setDataNotifier(itsDataNotifier);
+    itsDataNotifier->setReplayer([this]() { return itsRepoManager.load()->currentDataEvents(); });
+
     // We got this far, assume config file must be valid
     lastConfigErrno = 0;
 
@@ -355,8 +360,7 @@ void EngineImpl::waitForStableConfig(std::time_t& filetime,
 void EngineImpl::reloadRepoManager()
 {
   // Generate new repomanager according to new configs
-  std::shared_ptr<RepoManager> newrepomanager =
-      std::make_shared<RepoManager>(itsConfigFile);
+  std::shared_ptr<RepoManager> newrepomanager = std::make_shared<RepoManager>(itsConfigFile);
 
   // The old manager can be used to initialize common data faster
   auto oldrepomanager = itsRepoManager.load();
@@ -375,8 +379,14 @@ void EngineImpl::reloadRepoManager()
   {
     // Update current repomanager
     itsRepoManager.store(newrepomanager);
-    std::cout << Spine::log_time_str() + " Querydata config " + itsConfigFile +
-                     " update done\n";
+
+    // Move the data events to the new manager. Data loaded while the new
+    // manager was initializing was not announced, hence all of it is
+    // announced now. Listeners ignore data they have already seen.
+    oldrepomanager->setDataNotifier({});
+    newrepomanager->setDataNotifier(itsDataNotifier);
+    itsDataNotifier->notify(newrepomanager->currentDataEvents());
+    std::cout << Spine::log_time_str() + " Querydata config " + itsConfigFile + " update done\n";
     lastConfigErrno = 0;
     // Before poll cycling again, wait to avoid constant reload if the file changes many
     // times
@@ -457,6 +467,9 @@ void EngineImpl::shutdown()
   try
   {
     std::cout << "  -- Shutdown requested (qengine)\n";
+
+    // No more data events, the listening plugins are shutting down too
+    itsDataNotifier->clear();
 
     if (configFileWatcher.joinable())
     {

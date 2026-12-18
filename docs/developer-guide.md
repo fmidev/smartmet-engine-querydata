@@ -61,7 +61,9 @@ make format
 cd examples && make && make test   # manual test programs; need a configuration
 ```
 
-There are no automated tests in the repository; the engine is exercised by the test
+`make test` builds and runs the programs in `test/`: `EngineTest` loads the engine through
+a reactor with `test/cnf/`, `DataEventTest` checks the data events of a producer watching a
+temporary directory, and the rest are unit tests. The engine is also exercised by the test
 suites of the plugins that use it (timeseries, wms, download, …) against the querydata
 files in `smartmet-test-data`.
 
@@ -69,13 +71,14 @@ files in `smartmet-test-data`.
 
 | File | Role |
 |------|------|
-| `Engine.{h,cpp}` | The plugin-facing base class. Every method is virtual and throws "engine is disabled"; loading the engine without configuration gives this class. |
+| `Engine.{h,cpp}` | The plugin-facing base class. The data access methods are virtual and throw "engine is disabled"; loading the engine without configuration gives this class. The data listener registry (§5.1) is shared by both classes. |
 | `EngineImpl.{h,cpp}` | The real engine: owns the `RepoManager` (through `Fmi::AtomicSharedPtr`), the caches, and the configuration-file watcher. |
 | `RepoManager.{h,cpp}` | Reads the configuration, runs the `DirectoryMonitor` and the loader threads, removes expired models. |
 | `Repository.{h,cpp}` | All loaded models, `map<Producer, map<OriginTime, SharedModel>>`: selection by producer, origin time or time period, producer search by location, content and metadata tables. |
 | `Model.{h,cpp}` | One loaded file: the `NFmiQueryData`, a pool of `NFmiFastQueryInfo` objects, origin and modification time, hash value, expiration time. |
 | `Q.{h,cpp}` | `QImpl`, the data handle given to plugins (a `shared_ptr`). |
 | `Producer.{h,cpp}` | `ProducerConfig` and its parsing. |
+| `DataEvent.{h,cpp}` | Events on added and removed data and the listener registry (§5.1). |
 | `MetaData`, `MetaQueryOptions`, `MetaQueryFilters` | Structured metadata for the metadata endpoints (EDR collections, …). |
 | `Envelope`, `WGS84EnvelopeFactory`, `Range`, `ValidTimeList`, `OriginTime` | Helpers for metadata and time lists. |
 | `RadarReader`, `RadarCatalog`, `RadarCache`, `Hdf5File` | Lazy radar producers (see [radar.md](radar.md)). |
@@ -118,6 +121,7 @@ The main calls:
 | `getWorldCoordinatesDefault(q)`, `getWorldCoordinatesForSR(q, sr)`, `getValuesDefault(q, …)`, `getValuesForParam(q, …)` | Cached projected coordinates and grid values (§8). |
 | `getProducerInfo()`, `getParameterInfo()`, `getEngineContents*()`, `getEngineMetadata*()` | Admin tables and structured metadata. |
 | `getRadarLayerMetaData(p)` | Lazy radar producers. |
+| `addDataListener(listener[, replay])`, `removeDataListener(token)` | Notifications on added and removed data (§5.1). |
 
 A **`Q`** wraps `NFmiFastQueryInfo` with thread-safe pooling: each `Q` has its own info
 object, so plugins may iterate and interpolate freely. It provides parameter, level, time
@@ -125,6 +129,39 @@ and location iteration, point values, spatial interpolation (bilinear and others
 interpolation, pressure and height interpolation, time-series generation at points and
 areas, grid extraction, and the model's metadata (origin time, area, grid, levels,
 parameters, hash value, expiration time).
+
+### 5.1 Data events
+
+A plugin may register a listener to be told when models are added or removed, for example
+to precalculate products as soon as new data arrives:
+
+```cpp
+auto token = qEngine->addDataListener(
+    [this](const Engine::Querydata::DataEvent& event) { itsQueue.push(event); });
+...
+qEngine->removeDataListener(token);
+```
+
+A `DataEvent` holds the type (`Added` or `Removed`), producer, origin time, path, the hash
+value of the model, and `latest_hash`, the value `getModelHashValue(producer).hash` has
+after the change (zero if the producer has no data left). A plugin can compare
+`latest_hash` with the hash of the data it is about to process to see if newer data has
+arrived meanwhile.
+
+* Listeners are called from the loader and expiration threads after the repository lock
+  has been released. The engine does not continue until the listeners return, so a
+  listener must only copy the event to its own queue.
+* An exception thrown by a listener is printed and otherwise ignored.
+* With `replay` (the default) the listener is first sent an `Added` event for every model
+  already loaded, so a plugin initialized after the engine sees all data. Events from the
+  loader threads may arrive during the replay, hence the same model may be reported twice.
+* Models replacing an earlier file with the same origin time are reported as `Added`; the
+  replaced model is not reported as `Removed`. Listeners should rely on `latest_hash`
+  rather than on pairing the events.
+* A configuration reload builds a new `RepoManager`, which sends no events until it has
+  been swapped in. All its data is then reported as `Added`.
+* The listeners are removed when the engine shuts down. The disabled engine accepts
+  listeners but never calls them.
 
 ## 6. Choosing a producer for a location
 
@@ -221,6 +258,8 @@ layout they were compiled against. Therefore:
 
 * **add new virtual methods at the end of `Engine`**, never in the middle, and never
   reorder or remove them;
+* `Engine` has a data member (the data listener registry), so classes deriving from it
+  outside the engine must be rebuilt when members are added;
 * changing the layout of `Q` / `QImpl`, `ProducerConfig`, `MetaData` or other classes that
   plugins construct or access inline also requires rebuilding the plugins.
 

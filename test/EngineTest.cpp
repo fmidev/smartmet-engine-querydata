@@ -7,6 +7,7 @@
  */
 // ======================================================================
 
+#include "../querydata/DataEvent.h"
 #include "../querydata/Envelope.h"
 #include "../querydata/MetaData.h"
 #include "../querydata/Model.h"
@@ -33,7 +34,9 @@
 #include <list>
 #include <memory>
 #include <set>
+#include <stdexcept>
 #include <string>
+#include <vector>
 
 using namespace std;
 using SmartMet::Engine::Querydata::OriginTime;
@@ -428,6 +431,88 @@ void pointenvelope()
 
 // ----------------------------------------------------------------------
 
+void datalisteners()
+{
+  using SmartMet::Engine::Querydata::DataEvent;
+
+  // Replay sends an Added event for every loaded model, with the hash values
+  // the request path uses
+
+  std::vector<DataEvent> events;
+  auto token = qengine->addDataListener([&events](const DataEvent& e) { events.push_back(e); });
+
+  std::size_t expected = 0;
+  for (const auto& producer : qengine->producers())
+    expected += qengine->origintimes(producer).size();
+
+  if (events.size() != expected)
+    TEST_FAILED(fmt::format("Expected {} replayed events, got {}", expected, events.size()));
+
+  for (const auto& e : events)
+  {
+    if (e.type != DataEvent::Type::Added)
+      TEST_FAILED("Replayed events must be Added events");
+    if (e.latest_hash != qengine->getModelHashValue(e.producer).hash)
+      TEST_FAILED("latest_hash of " + e.producer + " differs from getModelHashValue");
+    if (e.hash != SmartMet::Engine::Querydata::hash_value(qengine->get(e.producer, e.origintime)))
+      TEST_FAILED("hash of " + e.producer + " differs from the model hash");
+  }
+
+  // No replay requested
+
+  std::size_t count = 0;
+  auto token2 = qengine->addDataListener([&count](const DataEvent&) { ++count; }, false);
+  if (count != 0)
+    TEST_FAILED("Listener registered without replay received events");
+
+  qengine->removeDataListener(token);
+  qengine->removeDataListener(token2);
+  qengine->removeDataListener(123456);  // unknown tokens are ignored
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
+void datanotifier()
+{
+  using SmartMet::Engine::Querydata::DataEvent;
+  using SmartMet::Engine::Querydata::DataEvents;
+  using SmartMet::Engine::Querydata::DataNotifier;
+
+  DataNotifier notifier;
+  notifier.setReplayer([]() { return DataEvents(2); });
+
+  int a = 0;
+  int b = 0;
+  auto ta = notifier.add([&a](const DataEvent&) { ++a; }, true);
+  if (a != 2)
+    TEST_FAILED("Replay did not reach the listener");
+
+  // A throwing listener must not stop the others
+  notifier.add([](const DataEvent&) { throw std::runtime_error("listener failure"); }, false);
+  notifier.add([&b](const DataEvent&) { ++b; }, false);
+
+  std::cout << "\n(an expected listener failure is printed below)\n";
+  notifier.notify(DataEvents(3));
+  if (a != 5 || b != 3)
+    TEST_FAILED(fmt::format("Expected 5 and 3 notifications, got {} and {}", a, b));
+
+  notifier.remove(ta);
+  notifier.notify(DataEvents(1));
+  if (a != 5 || b != 4)
+    TEST_FAILED("Removed listener was called");
+
+  notifier.clear();
+  notifier.notify(DataEvents(1));
+  if (b != 4)
+    TEST_FAILED("Cleared listener was called");
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -446,6 +531,8 @@ class tests : public tframe::tests
     TEST(grids);
     TEST(metadata);
     TEST(pointenvelope);
+    TEST(datalisteners);
+    TEST(datanotifier);
   }
 };
 

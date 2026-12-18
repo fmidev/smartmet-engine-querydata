@@ -698,14 +698,16 @@ ModelHashValue Repository::getModelHashValue(const Producer& producer,
  */
 // ----------------------------------------------------------------------
 
-void Repository::remove(const Producer& producer, const std::filesystem::path& path)
+std::vector<SharedModel> Repository::remove(const Producer& producer,
+                                            const std::filesystem::path& path)
 {
   try
   {
+    std::vector<SharedModel> removed;
     auto producer_model = itsProducers.find(producer);
 
     if (producer_model == itsProducers.end())
-      return;
+      return removed;
 
     SharedModels& models = producer_model->second;
 
@@ -717,10 +719,12 @@ void Repository::remove(const Producer& producer, const std::filesystem::path& p
           std::cout << Fmi::SecondClock::local_time() << " [qengine] Deleting "
                     << time_model->second->path() << '\n';
         time_model->second->uncache();  // uncache validpoints
+        removed.push_back(time_model->second);
         models.erase(time_model);
         break;
       }
     }
+    return removed;
   }
   catch (...)
   {
@@ -734,10 +738,11 @@ void Repository::remove(const Producer& producer, const std::filesystem::path& p
  */
 // ----------------------------------------------------------------------
 
-void Repository::resize(const Producer& producer, std::size_t limit)
+std::vector<SharedModel> Repository::resize(const Producer& producer, std::size_t limit)
 {
   try
   {
+    std::vector<SharedModel> removed;
     auto producer_model = itsProducers.find(producer);
 
     if (producer_model == itsProducers.end())
@@ -762,8 +767,10 @@ void Repository::resize(const Producer& producer, std::size_t limit)
 
       // the oldest file is the one first sorted by origintime
       models.begin()->second->uncache();  // uncache validpoints
-      models.erase(models.begin());       // and erase the model
+      removed.push_back(models.begin()->second);
+      models.erase(models.begin());  // and erase the model
     }
+    return removed;
   }
   catch (...)
   {
@@ -777,12 +784,13 @@ void Repository::resize(const Producer& producer, std::size_t limit)
  */
 // ----------------------------------------------------------------------
 
-void Repository::expire(const Producer& producer, std::size_t max_age)
+std::vector<SharedModel> Repository::expire(const Producer& producer, std::size_t max_age)
 {
+  std::vector<SharedModel> removed;
   // max_age is in seconds, and 0 implies no limit exists
 
   if (max_age == 0)
-    return;
+    return removed;
 
   auto now = Fmi::SecondClock::universal_time();
   auto time_limit = now - Fmi::Seconds(max_age);
@@ -792,12 +800,12 @@ void Repository::expire(const Producer& producer, std::size_t max_age)
     auto producer_model = itsProducers.find(producer);
 
     if (producer_model == itsProducers.end())
-      return;
+      return removed;
 
     SharedModels& models = producer_model->second;
 
     if (models.empty())
-      return;
+      return removed;
 
     for (auto time_model = models.begin(), end = models.end(); time_model != end;)
     {
@@ -809,9 +817,11 @@ void Repository::expire(const Producer& producer, std::size_t max_age)
           std::cout << Fmi::SecondClock::local_time() << " [qengine] Expiring "
                     << time_model->second->path() << '\n';
         time_model->second->uncache();  // uncache validpoints
+        removed.push_back(time_model->second);
         models.erase(time_model++);
       }
     }
+    return removed;
   }
   catch (...)
   {
