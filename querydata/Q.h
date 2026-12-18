@@ -89,6 +89,12 @@ class QImpl : public std::enable_shared_from_this<QImpl>
   std::size_t hashValue() const;
   std::size_t gridHashValue() const;
 
+  // Hash value of the model providing the given valid time, the newest one if several
+  // models have it, or zero if none does. The value equals the hash of a DataEvent of the
+  // model, and the hashValue() of a Q of the model alone. Unlike hashValue() it does not
+  // depend on which other models a view over several models contains.
+  std::size_t modelHashValue(const Fmi::DateTime& theTime) const;
+
   NFmiPoint validPoint(const NFmiPoint& theLatLon,
                        double theMaxDist,
                        const NFmiMetTime& theTime) const;

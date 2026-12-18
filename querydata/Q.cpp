@@ -4227,6 +4227,31 @@ std::size_t QImpl::hashValue() const
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Hash value of the model providing the given valid time
+ */
+// ----------------------------------------------------------------------
+
+std::size_t QImpl::modelHashValue(const Fmi::DateTime& theTime) const
+{
+  try
+  {
+    // The models are sorted by origin time, the newest one wins
+    for (auto it = itsModels.rbegin(); it != itsModels.rend(); ++it)
+    {
+      const auto times = (*it)->validTimes();
+      if (std::find(times->begin(), times->end(), theTime) != times->end())
+        return hash_value(*it);
+    }
+    return 0;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception::Trace(BCP, "Operation failed!");
+  }
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \brief Return the grid hash value
  *
  * Note: All models are required to have the same grid
