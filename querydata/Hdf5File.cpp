@@ -1,9 +1,9 @@
 #include "Hdf5File.h"
+#include <gis/GdalRegister.h>
 #include <algorithm>
 #include <cctype>
 #include <cpl_error.h>
 #include <gdal_priv.h>
-#include <mutex>
 #include <stdexcept>
 
 namespace Fmi
@@ -12,8 +12,7 @@ namespace HDF5
 {
 void ensureGdalRegistered()
 {
-    static std::once_flag flag;
-    std::call_once(flag, [] { GDALAllRegister(); });
+    Fmi::gdalRegisterAll();
 }
 
 
