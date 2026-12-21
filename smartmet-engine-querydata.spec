@@ -4,7 +4,7 @@
 Summary: SmartMet qengine engine
 Name: %{SPECNAME}
 Version: 26.12.21
-Release: 1%{?dist}.fmi
+Release: 2%{?dist}.fmi
 License: MIT
 Group: SmartMet/Engines
 URL: https://github.com/fmidev/smartmet-engine-querydata
@@ -35,6 +35,7 @@ BuildRequires: smartmet-library-timeseries-devel >= 26.12.3
 BuildRequires: smartmet-library-macgyver-devel >= 26.12.11
 BuildRequires: smartmet-library-newbase-devel >= 26.12.3
 BuildRequires: smartmet-library-spine-devel >= 26.12.3
+BuildRequires: smartmet-library-gis-devel >= 26.12.21-2
 Requires: %{smartmet_boost}-iostreams
 Requires: %{smartmet_boost}-serialization
 Requires: %{smartmet_boost}-system
@@ -47,6 +48,7 @@ Requires: smartmet-library-timeseries >= 26.12.3
 Requires: smartmet-library-macgyver >= 26.12.11
 Requires: smartmet-library-newbase >= 26.12.3
 Requires: smartmet-library-spine >= 26.12.3
+Requires: smartmet-library-gis >= 26.12.21-2
 #TestRequires: smartmet-utils-devel >= 26.9.3
 #TestRequires: jsoncpp-devel >= 1.8.4
 #TestRequires: gdal312-devel
@@ -57,7 +59,7 @@ Requires: smartmet-library-spine >= 26.12.3
 #TestRequires: bzip2-devel
 #TestRequires: zlib-devel
 #TestRequires: smartmet-library-regression
-#TestRequires: smartmet-library-gis-devel >= 26.12.3
+#TestRequires: smartmet-library-gis-devel >= 26.12.21-2
 #TestRequires: smartmet-library-macgyver-devel >= 26.12.3
 #TestRequires: smartmet-library-newbase-devel >= 26.12.3
 #TestRequires: smartmet-library-spine-devel >= 26.12.3
@@ -114,6 +116,9 @@ rm -rf $RPM_BUILD_ROOT
 %{_includedir}/smartmet/engines/%{DIRNAME}/*.h
 
 %changelog
+* Mon Dec 21 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.21-2.fmi
+- Register the GDAL drivers through Fmi::gdalRegisterAll(): concurrent GDALAllRegister() calls from parallel engine and plugin threads corrupted the heap
+
 * Mon Dec 21 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.21-1.fmi
 - Refuse to sample querydata to a grid of over 50 million cells: the view and the resolution can be set from the query string
 
