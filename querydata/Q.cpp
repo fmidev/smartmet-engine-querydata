@@ -4096,6 +4096,20 @@ Q QImpl::sample(const Spine::Parameter &theParameter,
 
     double datawidth = newarea->WorldXYWidth() / 1000.0;  // view extent in kilometers
     double dataheight = newarea->WorldXYHeight() / 1000.0;
+
+    // The view and the resolution can be set from the query string. Limit the grid size,
+    // checking in floating point before the integer conversion can overflow.
+    const double max_sample_cells = 50'000'000;
+    const double cells = std::max(1.0, datawidth / theResolution) *
+                         std::max(1.0, dataheight / theResolution) *
+                         std::max<double>(1, itsInfo->SizeLevels());
+    if (!(cells <= max_sample_cells))
+      throw Fmi::Exception(BCP, "The sampled grid would be too large, use a coarser resolution")
+          .addParameter("Resolution", Fmi::to_string(theResolution))
+          .addParameter("Width", Fmi::to_string(datawidth))
+          .addParameter("Height", Fmi::to_string(dataheight))
+          .addParameter("Max cells", "50000000");
+
     int width = static_cast<int>(datawidth / theResolution);
     int height = static_cast<int>(dataheight / theResolution);
 
