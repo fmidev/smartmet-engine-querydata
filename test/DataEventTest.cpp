@@ -14,6 +14,7 @@
 #include <regression/tframe.h>
 #include <spine/Options.h>
 #include <spine/Reactor.h>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdlib>
@@ -123,6 +124,32 @@ void removed()
   TEST_PASSED();
 }
 
+void removal_waits()
+{
+  std::atomic<bool> entered{false};
+  std::atomic<bool> finished{false};
+  auto token = qengine->addDataListener(
+      [&](const DataEvent& /* event */)
+      {
+        entered = true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        finished = true;
+      },
+      false);
+
+  fs::copy_file(testfile, datadir / testfile.filename());
+  for (int i = 0; i < 2000 && !entered; i++)
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  qengine->removeDataListener(token);
+
+  if (!entered)
+    TEST_FAILED("The listener was not called");
+  if (!finished)
+    TEST_FAILED("The listener was still running after its removal");
+
+  TEST_PASSED();
+}
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -130,6 +157,7 @@ class tests : public tframe::tests
   {
     TEST(added);
     TEST(removed);
+    TEST(removal_waits);
   }
 };
 

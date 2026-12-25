@@ -54,9 +54,10 @@ struct DataEvent
 using DataEvents = std::vector<DataEvent>;
 using DataListener = std::function<void(const DataEvent& event)>;
 
-// Thread safe registry of listeners. Notifying takes no lock: the listeners
-// are kept in an immutable map which is replaced whenever a listener is added
-// or removed.
+// Thread safe registry of listeners. The listeners are kept in an immutable map
+// which is replaced whenever a listener is added or removed. Listeners are called
+// one at a time. A listener is not running anymore when remove() or clear()
+// returns, hence they must not be called while holding a lock the listener takes.
 
 class DataNotifier
 {
@@ -76,6 +77,11 @@ class DataNotifier
   using Listeners = std::map<std::size_t, DataListener>;
 
   std::mutex itsMutex;  // serializes modifications
+
+  // Held while a listener is called, so that a listener is not running anymore once it has been
+  // removed. Recursive since a listener may remove itself.
+  mutable std::recursive_mutex itsCallMutex;
+
   Fmi::AtomicSharedPtr<const Listeners> itsListeners{std::make_shared<const Listeners>()};
   std::size_t itsNextToken = 1;
   Replayer itsReplayer;

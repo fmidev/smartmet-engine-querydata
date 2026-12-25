@@ -71,17 +71,23 @@ std::size_t DataNotifier::add(DataListener listener, bool replay)
 
 void DataNotifier::remove(std::size_t token)
 {
-  std::scoped_lock lock(itsMutex);
-  auto listeners = std::make_shared<Listeners>(*itsListeners.load());
-  listeners->erase(token);
-  itsListeners.store(listeners);
+  {
+    std::scoped_lock lock(itsMutex);
+    auto listeners = std::make_shared<Listeners>(*itsListeners.load());
+    listeners->erase(token);
+    itsListeners.store(listeners);
+  }
+  std::scoped_lock wait(itsCallMutex);
 }
 
 void DataNotifier::clear()
 {
-  std::scoped_lock lock(itsMutex);
-  itsListeners.store(std::make_shared<const Listeners>());
-  itsReplayer = nullptr;
+  {
+    std::scoped_lock lock(itsMutex);
+    itsListeners.store(std::make_shared<const Listeners>());
+    itsReplayer = nullptr;
+  }
+  std::scoped_lock wait(itsCallMutex);
 }
 
 void DataNotifier::setReplayer(Replayer replayer)
@@ -97,8 +103,15 @@ void DataNotifier::notify(const DataEvents& events) const
 
   const auto listeners = itsListeners.load();
   for (const auto& event : events)
+  {
     for (const auto& token_listener : *listeners)
-      call(token_listener.second, event);
+    {
+      std::scoped_lock lock(itsCallMutex);
+      const auto current = itsListeners.load();
+      if (current->find(token_listener.first) != current->end())
+        call(token_listener.second, event);
+    }
+  }
 }
 
 }  // namespace Querydata
