@@ -1244,7 +1244,7 @@ void RepoManager::sweepLazyProducers()
   // 3. Reclaim de-configured / orphaned scratch.
   if (itsRadarCacheBytes > 0)
   {
-    auto pinned = [this](const std::string& id) { return !itsRepo.getAllModels(id).empty(); };
+    auto pinned = [this](const std::string& id) { return producerHasModels(id); };
     RadarCache(itsRadarScratchDir, itsRadarCacheBytes).enforceBudget(pinned);
   }
 }
