@@ -534,7 +534,7 @@ void RepoManager::expirationLoop()
 
 void RepoManager::setOldManager(std::shared_ptr<RepoManager> oldmanager)
 {
-  itsOldRepoManager = std::move(oldmanager);
+  itsOldRepoManager.store(oldmanager);
 }
 
 // ----------------------------------------------------------------------
@@ -545,7 +545,7 @@ void RepoManager::setOldManager(std::shared_ptr<RepoManager> oldmanager)
 
 void RepoManager::removeOldManager()
 {
-  itsOldRepoManager.reset();
+  itsOldRepoManager.store(nullptr);
 }
 
 namespace
@@ -932,12 +932,19 @@ SharedModel RepoManager::findOldModel(const Producer& producer,
                                       const std::filesystem::path& filename)
 {
   SharedModel model;
-  Spine::ReadLock lock(itsOldRepoManager->itsMutex);
+
+  // The old manager is removed by the thread reloading the configuration while the load
+  // threads may still be using it, hence a copy of the pointer is used
+  auto oldmanager = itsOldRepoManager.load();
+  if (!oldmanager)
+    return model;
+
+  Spine::ReadLock lock(oldmanager->itsMutex);
 
   // Failure to get old data is not an error here
   try
   {
-    model = itsOldRepoManager->itsRepo.getModel(producer, filename);
+    model = oldmanager->itsRepo.getModel(producer, filename);
   }
   catch (...)
   {
@@ -1009,8 +1016,9 @@ void RepoManager::loadModels(const Producer& producer,
   std::optional<ProducerConfig> oldconf;
   try
   {
-    if (itsOldRepoManager)
-      oldconf = itsOldRepoManager->producerConfig(producer);
+    auto oldmanager = itsOldRepoManager.load();
+    if (oldmanager)
+      oldconf = oldmanager->producerConfig(producer);
   }
   catch (...)
   {

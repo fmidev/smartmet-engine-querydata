@@ -207,7 +207,8 @@ struct RepoManager
   using LatLonCache = Fmi::Cache::Cache<std::size_t, std::shared_ptr<std::vector<NFmiPoint>>>;
   LatLonCache itsLatLonCache;
 
-  std::shared_ptr<RepoManager> itsOldRepoManager;
+  // Set and removed by the thread reloading the configuration, read by the load threads
+  Fmi::AtomicSharedPtr<RepoManager> itsOldRepoManager;
 };
 
 }  // namespace Querydata
